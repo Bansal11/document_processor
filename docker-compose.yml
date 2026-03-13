@@ -1,0 +1,25 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    ports:
+      - "8002:8000"
+    volumes:
+      - ./apps/api/documents.db:/app/apps/api/documents.db
+      - ./apps/api/logs:/app/apps/api/logs
+    environment:
+      - DATABASE_URL=sqlite+aiosqlite:///./documents.db
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile
+    ports:
+      - "3001:3000"
+    environment:
+      - NEXT_PUBLIC_API_URL=http://localhost:8002
+    depends_on:
+      - backend
+    restart: unless-stopped

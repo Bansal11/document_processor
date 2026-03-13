@@ -1,0 +1,71 @@
+name: CD Pipeline (Deploy)
+
+on:
+  push:
+    branches: [ "main" ]
+
+env:
+  GCP_PROJECT_ID: ${{ secrets.GCP_PROJECT_ID }}
+  GCP_REGION: us-central1
+  GAR_LOCATION: us-central1-docker.pkg.dev
+  API_SERVICE_NAME: document-processor-api
+  VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+jobs:
+  deploy-backend:
+    name: Deploy Backend to Google Cloud Run
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud
+        uses: google-github-actions/auth@v2
+        with:
+          credentials_json: ${{ secrets.GCP_SA_KEY }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker to use Google Artifact Registry
+        run: |
+          gcloud auth configure-docker $GAR_LOCATION
+
+      - name: Build Docker Image
+        run: |
+          docker build -t $GAR_LOCATION/$GCP_PROJECT_ID/document-processor/$API_SERVICE_NAME:${{ github.sha }} -f apps/api/Dockerfile .
+
+      - name: Push Docker Image
+        run: |
+          docker push $GAR_LOCATION/$GCP_PROJECT_ID/document-processor/$API_SERVICE_NAME:${{ github.sha }}
+
+      - name: Deploy to Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ${{ env.API_SERVICE_NAME }}
+          region: ${{ env.GCP_REGION }}
+          image: ${{ env.GAR_LOCATION }}/${{ env.GCP_PROJECT_ID }}/document-processor/${{ env.API_SERVICE_NAME }}:${{ github.sha }}
+          flags: '--allow-unauthenticated'
+          env_vars: |
+            DATABASE_URL=sqlite+aiosqlite:////mnt/data/documents.db
+          # Note: In a production setup, you would map a persistent volume to /mnt/data for the SQLite DB or use Cloud SQL.
+
+  deploy-frontend:
+    name: Deploy Frontend to Vercel
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Install Vercel CLI
+        run: npm install --global vercel@latest
+
+      - name: Pull Vercel Environment Information
+        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Build Project Artifacts
+        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+
+      - name: Deploy Project Artifacts to Vercel
+        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
