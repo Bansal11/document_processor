@@ -1,94 +1,131 @@
-# Document Processor Monorepo
+# Smart Doc Scanner (High-Precision OCR)
 
-An enterprise-grade, high-performance document analysis system designed to extract structured JSON data from unstructured documents (PDF, Text). Built with a focus on **High-Level Design (HLD)**, **Low-Level Design (LLD)**, and optimized **Data Structures and Algorithms (DSA)**.
+An AI-powered document scanner for Indian KYC documents (Aadhaar, PAN) and travel vouchers (Hotel, Flight) using the state-of-the-art **Unlimited-OCR** model.
 
-## 🚀 Features
+## 🚀 Key Features
+- **Multi-Document & Multi-Page Support**: Automatically classifies and parses Aadhaar Cards, PAN Cards, Hotel Vouchers, and Flight Vouchers. Handles multi-page documents (e.g., long PDF vouchers) by processing images in a unified context.
+- **High Precision**: Implements a unique **Hierarchical Contextual Parsing (HCP)** with **Self-Correction** loops to minimize LLM hallucinations.
+- **AWS Deployment Ready**: Fully containerized with Terraform infrastructure for AWS ECS (GPU-enabled).
+- **CI/CD Pipeline**: Automated deployment via GitHub Actions.
 
-- **Monorepo Architecture**: Clean separation between core processing logic, REST API, and Frontend.
-- **Asynchronous Pipeline**: Scalable background processing using FastAPI `BackgroundTasks`.
-- **Strategy & Factory Patterns**: Extensible worker system to support multiple file formats (PDF, TXT).
-- **DSA Optimized**: Trie (Prefix Tree) for O(N) multi-keyword extraction.
-- **Persistence**: Full processing history tracked via SQLite with SQLAlchemy (Async).
-- **Docker Ready**: Fully containerized backend and frontend with multi-stage builds.
-- **CI/CD Pipelines**: Automated GitHub Actions for unit testing, linting, Docker image building, and deployment to Google Cloud Run / Vercel.
-- **Structured Logging**: Contextual logging with `request_id` tracing across API and background tasks using **Loguru**.
-- **Modern UI**: Next.js 14 frontend with Tailwind CSS and a real-time history dashboard.
+## 🧠 Unique Strategy: HCP + SCVV + CFBLV
+To stand out in interviews, this project implements a 4-tier intelligence pipeline:
+1.  **Macro-Classification (HCP Phase 1)**: Identifies document type to load correct domain context.
+2.  **Domain-Specific Extraction (HCP Phase 2)**: Dynamic prompting tailored to document schemas (Aadhaar, PAN, etc.).
+3.  **Self-Correction via Visual Verification (SCVV)**: A verification pass where the model cross-references its own extraction with the raw image to eliminate hallucinations.
+4.  **Cross-Field Business Logic Validation (CFBLV)**: Programmable logic checks (e.g., Check-in < Check-out, PNR format, Aadhaar/PAN checksums).
 
----
+## 📊 Performance & Precision
+By combining LLM reasoning with traditional programmatic validation, we achieve significantly higher precision than standard "one-shot" OCR, especially on complex multi-page vouchers where spatial relationships matter.
 
-## 🏗️ Project Structure
+## 💰 On-Demand & Zero-Idle Cost Strategy
+To demonstrate advanced cloud-cost optimization, this project supports **SageMaker Asynchronous Inference**:
+- **Scale-to-Zero**: The GPU infrastructure completely shuts down when there are no pending requests, resulting in **$0 idle cost**.
+- **Async Queueing**: Requests are queued in an internal S3/SQS buffer. SageMaker automatically spins up `ml.g4dn` instances when a backlog is detected.
+- **Cost Efficiency**: You only pay for the exact duration of the OCR processing (per-second billing), rather than paying for a 24/7 running server.
 
+To deploy the on-demand stack:
+```bash
+cd terraform
+terraform apply -target=aws_sagemaker_endpoint.ocr_endpoint
+```
+
+## 🛠️ Project Structure
 ```text
 .
-├── .github/          # GitHub Actions CI/CD workflows
-├── apps/
-│   ├── api/          # FastAPI Backend (Port 8000/8002)
-│   └── web/          # Next.js Frontend (Port 3000/3001)
-├── packages/
-│   └── core/         # Core Processing Engine (Shared Package)
-├── docs/             # Comprehensive Documentation
-│   ├── HLD.md        # High-Level Design
-│   ├── LLD.md        # Low-Level Design
-│   └── PRODUCT.md    # Product Vision & User Guide
-├── docker-compose.yml # Docker Orchestration
-└── GEMINI.md         # Context for AI Agents
+├── src/
+│   ├── api/                # FastAPI Application
+│   ├── processor/          # OCR Logic & HCP Strategy
+│   └── infra/              # AWS Specific logic
+├── terraform/              # Infrastructure as Code
+├── .github/workflows/      # CI/CD Pipelines
+├── vendor/Unlimited-OCR/   # Core OCR Model (Baidu)
+└── scripts/                # Utility & Testing scripts
 ```
 
----
+## 📦 Setup & Installation
 
-## 🚦 Getting Started (Docker - Recommended)
+### Local Development
+1. Clone the repository with submodules:
+   ```bash
+   git clone --recursive <repo-url>
+   ```
+2. Install dependencies:
+   ```bash
+   pip install -r requirements.txt
+   ```
+3. Run the SGLang server (Requires NVIDIA GPU):
+   ```bash
+   python3 -m sglang.launch_server --model baidu/Unlimited-OCR --port 10000
+   ```
+4. Start the API:
+   ```bash
+   uvicorn src.api.main:app --port 8000
+   ```
 
-### 1. Build and Run
+### AWS Deployment
+1. **ECR Setup**: Create an ECR repository and push the docker image using the provided CI/CD workflow.
+2. **Infrastructure**:
+   ```bash
+   cd terraform
+   terraform init
+   terraform apply
+   ```
+
+## 🚀 Deployment Guide
+
+### Prerequisites
+- AWS CLI configured with Administrator access.
+- Terraform installed.
+- GitHub repository with secrets: `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`.
+
+### 1. Infrastructure Setup (Terraform)
+Choose your deployment mode:
+
+#### Option A: High-Availability ECS (GPU-backed)
+Best for steady traffic.
 ```bash
-docker compose up --build -d
-```
-*   **Frontend**: `http://localhost:3001`
-*   **Backend API**: `http://localhost:8002`
-
----
-
-## 📖 Documentation
-
-- **Product & Vision**: See [docs/PRODUCT.md](docs/PRODUCT.md)
-- **Technical Design**: See [docs/HLD.md](docs/HLD.md) and [docs/LLD.md](docs/LLD.md)
-- **Interactive API Docs**: 
-    - Swagger UI: `http://localhost:8002/docs`
-    - ReDoc: `http://localhost:8002/redoc`
-
----
-
-## 🌍 Deployment Strategy (Minimal Cost)
-
-- **Backend (FastAPI)**: Deploy via **Google Cloud Run** (Scales to zero, $0 when idle).
-- **Frontend (Next.js)**: Deploy via **Vercel** (Excellent free tier).
-- **Persistence**: SQLite in a persistent volume or Google Cloud Storage for assets.
-
----
-
-## 📝 API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/` | Health check. |
-| `POST` | `/upload` | Upload PDF/TXT for background processing. |
-| `GET` | `/history` | Fetch list of all processed documents. |
-| `GET` | `/results/{id}` | Get structured JSON result for a specific doc. |
-
----
-
-## 🛠️ Development
-
-### Logging Standards
-We use **Loguru** for structured logging. Every request is assigned a unique `request_id` which is propagated to background tasks for end-to-end traceability.
-
-```python
-from loguru import logger
-with logger.contextualize(request_id=request_id):
-    logger.info("Processing document...")
+cd terraform
+terraform init
+terraform apply -target=aws_ecs_service.ocr_service
 ```
 
-## 📈 Roadmap
-Refer to [PLAN.md](PLAN.md) for implementation phases.
+#### Option B: On-Demand SageMaker (Scale-to-Zero)
+Best for interview demos & low-cost projects ($0 idle cost).
+```bash
+cd terraform
+terraform init
+terraform apply -target=aws_sagemaker_endpoint.ocr_endpoint
+```
 
-## 📄 License
-MIT
+### 2. Build and Push Container
+The CI/CD pipeline handles this on push, but to do it manually:
+```bash
+# Login to ECR
+aws ecr get-login-password --region us-east-1 | docker login --username AWS --password-stdin <YOUR_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com
+
+# Build and Push
+docker build -t smart-doc-scanner .
+docker tag smart-doc-scanner:latest <YOUR_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/smart-doc-scanner:latest
+docker push <YOUR_ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/smart-doc-scanner:latest
+```
+
+### 3. CI/CD Activation
+1. Push the code to your GitHub `main` branch.
+2. Ensure the GitHub Actions secrets are set.
+3. The workflow in `.github/workflows/aws.yml` will automatically update the ECS service.
+
+## 🧪 Testing the Deployment
+Once deployed, get the Load Balancer URL or SageMaker Endpoint and run:
+```bash
+python3 scripts/test_api.py --api_url http://<YOUR_LB_URL>/scan path/to/sample.jpg
+```
+
+## 🛡️ Validation
+The system includes post-extraction validation for:
+- **Aadhaar**: Verifies 12-digit numeric constraint.
+- **PAN**: Verifies alphanumeric pattern (`[A-Z]{5}\d{4}[A-Z]{1}`).
+- **Confidence Scoring**: Assigns a score based on validation passes.
+
+---
+*Developed for Interview Demonstration Purposes.*

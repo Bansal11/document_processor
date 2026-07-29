@@ -1,0 +1,17 @@
+torch
+torchvision
+transformers
+Pillow
+matplotlib
+einops
+addict
+easydict
+pymupdf
+psutil
+fastapi
+uvicorn[standard]
+requests
+python-multipart
+sglang[all]
+boto3
+python-telegram-bot
